@@ -1,0 +1,14 @@
+{
+  "name": "GPS Camion",
+  "short_name": "GPS Camion",
+  "description": "Navigation GPS pour poids lourds : itinéraires adaptés à la hauteur, au poids et aux matières dangereuses.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1720",
+  "theme_color": "#17324d",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
