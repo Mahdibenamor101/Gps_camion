@@ -1,0 +1,9 @@
+{
+  "appId": "com.gpscamion.app",
+  "appName": "GPS Camion",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "appendUserAgent": "GPSCamion/1.0"
+  }
+}

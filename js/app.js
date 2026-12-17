@@ -39,6 +39,21 @@
   };
 
   const $ = (id) => document.getElementById(id);
+
+  // Native plugins when running inside the Android app (Capacitor); browser APIs otherwise.
+  const Cap = window.Capacitor;
+  const isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+  const nativePlugin = (name) => {
+    if (!isNative) return null;
+    return (Cap.Plugins && Cap.Plugins[name]) || (Cap.registerPlugin ? Cap.registerPlugin(name) : null);
+  };
+  const NativeTTS = nativePlugin('TextToSpeech');
+  const NativeKeepAwake = nativePlugin('KeepAwake');
+  const hasSpeech = !!NativeTTS || 'speechSynthesis' in window;
+  const stopSpeech = () => {
+    if (NativeTTS) NativeTTS.stop().catch(() => {});
+    else if ('speechSynthesis' in window) speechSynthesis.cancel();
+  };
   const t = (key) => I18N[state.lang][key] ?? I18N.fr[key] ?? key;
 
   // ---------- Map ----------
@@ -158,7 +173,7 @@
   $('btnNight').onclick = () => { state.night = !state.night; store.set('night', state.night); applyNight(); };
   $('btnVoice').onclick = () => {
     state.voiceOn = !state.voiceOn; store.set('voiceOn', state.voiceOn); applyVoice();
-    if (!state.voiceOn) speechSynthesis.cancel();
+    if (!state.voiceOn) stopSpeech();
     toast(t(state.voiceOn ? 'voiceOn' : 'voiceOff'), 1500);
   };
   $('btnLocate').onclick = () => {
@@ -466,7 +481,10 @@
 
   let wakeLock = null;
   async function requestWakeLock() {
-    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch { /* ignore */ }
+    try {
+      if (NativeKeepAwake) await NativeKeepAwake.keepAwake();
+      else if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    } catch { /* ignore */ }
   }
   document.addEventListener('visibilitychange', () => { if (state.nav && document.visibilityState === 'visible') requestWakeLock(); });
 
@@ -484,7 +502,7 @@
     const route = state.routes[state.selected];
     if (!route) return;
     // Unlock speech on iOS: it must start from a user gesture.
-    if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    if (!NativeTTS && 'speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
     state.nav = { route, spoken: {}, hint: 0, off: 0, rerouting: false, lastReroute: 0, current: -1, startTs: Date.now() };
     state.routes = [route];
     state.selected = 0;
@@ -505,7 +523,8 @@
     state.nav = null;
     state.origin = null;
     if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
-    speechSynthesis.cancel();
+    if (NativeKeepAwake) NativeKeepAwake.allowSleep().catch(() => {});
+    stopSpeech();
     setNavUi(false);
     clearRoute();
   }
@@ -660,7 +679,13 @@
   if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
 
   function speak(text, force) {
-    if (!text || !('speechSynthesis' in window) || (!state.voiceOn && !force)) return;
+    if (!text || !hasSpeech || (!state.voiceOn && !force)) return;
+    if (NativeTTS) {
+      NativeTTS.stop().catch(() => {}).then(() =>
+        NativeTTS.speak({ text, lang: SPEECH_LANG[state.lang], rate: 1.0, pitch: 1.0, volume: 1.0, category: 'playback' })
+      ).catch(() => {});
+      return;
+    }
     pickVoice();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = SPEECH_LANG[state.lang];
@@ -708,7 +733,7 @@
   startGps();
   setTimeout(() => { if (!state.destination) toast(t('longPress'), 3500); }, 1500);
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  if (!isNative && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 

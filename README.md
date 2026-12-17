@@ -28,6 +28,32 @@ python3 -m http.server 8000
 
 On a phone, GPS only works over **HTTPS**. The easiest way is GitHub Pages: *Settings → Pages → Deploy from a branch* and choose the branch. Then open the URL on the phone and use *Add to Home screen*.
 
+## Android app (APK)
+
+The `android/` folder is a [Capacitor](https://capacitorjs.com) project that packages the same web app as an Android app. It uses native plugins for voice guidance (`@capacitor-community/text-to-speech`) and for keeping the screen on (`@capacitor-community/keep-awake`).
+
+Install on a phone: copy `GPS-Camion.apk` to the phone, open it, and allow *Install unknown apps* for your browser or file manager when Android asks. At first launch, allow location access.
+
+Build it yourself (needs Node 24+, JDK 21 and the Android SDK):
+
+```bash
+npm install
+npm run sync            # copy the web app into www/ and into the Android project
+cd android && ./gradlew assembleRelease
+# APK: android/app/build/outputs/apk/release/app-release.apk
+```
+
+Release signing reads `android/keystore.properties` (not committed):
+
+```
+storeFile=gpscamion-release.keystore
+storePassword=...
+keyAlias=gpscamion
+keyPassword=...
+```
+
+Without that file the release APK is unsigned. Every update must be signed with the same keystore, or Android refuses to install it over the old version.
+
 ## Files
 
 | File | Role |
@@ -38,6 +64,9 @@ On a phone, GPS only works over **HTTPS**. The easiest way is GitHub Pages: *Set
 | `js/geo.js` | Polyline decoding, distances, snapping to the route |
 | `js/i18n.js` | French / English text |
 | `sw.js`, `manifest.webmanifest` | Offline app shell, install to home screen |
+| `vendor/leaflet/` | Map library (local copy, so the app starts without internet) |
+| `android/`, `capacitor.config.json` | Android app project |
+| `scripts/build-web.mjs` | Copies the web app into `www/` for the Android build |
 
 ## Limits and next steps
 

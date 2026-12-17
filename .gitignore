@@ -1,0 +1,11 @@
+node_modules/
+www/
+*.keystore
+*.jks
+keystore.properties
+android/app/release/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+GPS-Camion.apk
